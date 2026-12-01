@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside the painting</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0a09; overflow: hidden; }
+  #view, #view canvas { position: fixed; inset: 0; display: block; touch-action: none; }
+  /* the only words on screen: what you can do, small, top right */
+  .hint { position: fixed; top: 16px; right: 18px; z-index: 2; display: flex; gap: 14px;
+    font: 400 11px/1 "Inter", system-ui, -apple-system, "PingFang SC", sans-serif; letter-spacing: .08em;
+    color: rgba(235,229,217,.72); text-shadow: 0 1px 6px rgba(0,0,0,.6); pointer-events: none; transition: opacity .8s; }
+  .hint span { white-space: nowrap; }
+  .veil { position: fixed; inset: 0; background: #0b0a09; z-index: 3; transition: opacity 1.4s; pointer-events: none; }
+  .veil.off { opacity: 0; }
+  .hint button { pointer-events: auto; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; letter-spacing: inherit; color: rgba(235,229,217,.72); text-shadow: inherit; }
+  .hint button:hover, .hint button.on { color: #f3d79a; }
+  .sculpt-label { position: fixed; left: 18px; bottom: 18px; max-width: min(420px, calc(100vw - 36px)); color: #e9e1cf; font: 13px/1.6 "Songti SC", serif; background: rgba(11,10,9,.55); padding: 12px 14px; border-left: 2px solid #c9a868; pointer-events: none; }
+.sculpt-label b { display: block; font-size: 15px; margin-bottom: 6px; color: #f4e7c6; }
+.sculpt-label p { margin: 3px 0; } .sculpt-label i { font-style: normal; color: #c9a868; margin-right: 6px; }
+.sculpt-msg { position: fixed; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; pointer-events: none;
+    font: italic 400 17px/1.4 Georgia, "Songti SC", serif; color: rgba(235,229,217,.8); letter-spacing: .04em; }
+</style>
+</head>
+<body>
+  <div id="view"></div>
+  <div class="hint" id="hint"><span>拖动 · 环顾</span><button id="toSculpt">变成雕塑 →</button></div>
+  <div class="veil" id="veil"></div>
+  <script type="importmap">
+{ "imports": {
+  "three": "/animals-in-the-archive/vendor/three-0.170.0/build/three.module.js",
+  "@mkkellogg/gaussian-splats-3d": "https://unpkg.com/@mkkellogg/gaussian-splats-3d@0.4.7/build/gaussian-splats-3d.module.js"
+} }
+</script>
+  <script type="module" src="room.js"></script>
+</body>
+</html>

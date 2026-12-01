@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collage ideas</title>
+<style>
+  :root { --bg: #100e0c; --ink: #ece5d8; --muted: rgba(236,229,216,.62); }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 "Inter", system-ui, -apple-system, "PingFang SC", sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 36px 16px 64px; }
+  h1 { font: 400 30px/1.2 Georgia, "Songti SC", serif; margin: 0 0 6px; }
+  .lead { color: var(--muted); margin: 0 0 32px; max-width: 760px; }
+  section { margin: 0 0 54px; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 26px; align-items: start; }
+  @media (max-width: 820px) { section { grid-template-columns: 1fr; } }
+  canvas { width: 100%; height: auto; display: block; border-radius: 4px; box-shadow: 0 10px 30px rgba(0,0,0,.5); background: #000; }
+  h2 { font: 400 22px/1.25 Georgia, "Songti SC", serif; margin: 4px 0 8px; }
+  .n { font-size: 11px; letter-spacing: .14em; color: var(--muted); }
+  p { margin: 0 0 10px; color: rgba(236,229,216,.86); }
+  .how { font-size: 13px; color: var(--muted); }
+  button { margin-top: 6px; background: transparent; color: var(--ink); border: 1px solid rgba(236,229,216,.35); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>拼贴 · 十一个方向</h1>
+  <p class="lead">都只用三幅画里抠出来的动物和画本身，在浏览器里实时拼出来；每张都能点"再来一张"换一种排列。下面是样稿，不是最终版。</p>
+  <div id="list"></div>
+</main>
+<script>
+const A = '/animals-in-the-archive/assets/';
+const CUT = ['eden-cat','eden-deer','eden-dog','eden-dogs','eden-fish','eden-heron','eden-horse','eden-horse2','eden-leopard','eden-lion','eden-macaws','eden-ostrich','eden-ox','eden-parrot','eden-peacock','eden-rabbit','eden-tiger','eden-turkey','hicks-calf','hicks-cub','hicks-goat','hicks-leopard','hicks-lion','hicks-ox','hicks-wolf','marc-boar','marc-deer'];
+const NAMES = { cat:'猫', deer:'鹿', dog:'狗', dogs:'狗', fish:'鱼', heron:'鹭', horse:'马', horse2:'枣红马', leopard:'豹', lion:'狮', macaws:'金刚鹦鹉', ostrich:'鸵鸟', ox:'牛', parrot:'鹦鹉', peacock:'孔雀', rabbit:'兔', tiger:'虎', turkey:'火鸡', calf:'小牛', cub:'小熊', goat:'山羊', wolf:'狼', boar:'野猪' };
+const SHAPE = ['eden-deer','eden-heron','eden-ostrich','eden-peacock','eden-rabbit','eden-parrot','eden-macaws','hicks-ox','marc-deer','eden-dogs','hicks-wolf'];
+const SRC = { eden: '伊甸园 1615', hicks: '和平王国 1834', marc: '动物的命运 1913' };
+const PAINT = { eden: A + 'paintings/hd/garden-of-eden.jpg', hicks: A + 'paintings/hd/peaceable-kingdom.jpg', marc: A + 'paintings/hd/fate-of-the-animals.jpg' };
+const load = u => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = u; });
+let rnd = Math.random;
+const pick = (a, n) => a.slice().sort(() => rnd() - 0.5).slice(0, n);
+const nameOf = id => NAMES[id.split('-')[1]] || id;
+const srcOf = id => SRC[id.split('-')[0]];
+// tight bounding box of an image's opaque pixels (cut-outs have empty margins)
+function trim(img) {
+  const c = document.createElement('canvas'), w = c.width = img.width, h = c.height = img.height, g = c.getContext('2d');
+  g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (d[(y * w + x) * 4 + 3] > 40) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const o = document.createElement('canvas'); o.width = Math.max(1, x1 - x0); o.height = Math.max(1, y1 - y0);
+  o.getContext('2d').drawImage(img, x0, y0, o.width, o.height, 0, 0, o.width, o.height); return o;
+}
+function tint(img, col) {          // a flat paper silhouette of a cut-out
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d');
+  g.drawImage(img, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); return c;
+}
+function fit(img, w, h) { const k = Math.min(w / img.width, h / img.height); return [img.width * k, img.height * k]; }
+function paper(g, W, H, base, grain = 14) {
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  const id = g.getImageData(0, 0, W, H), d = id.data;
+  for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - 0.5) * grain; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+  g.putImageData(id, 0, 0);
+}
+function tornRect(g, x, y, w, h, j = 6) {
+  g.beginPath(); const pts = [];
+  for (let t = 0; t <= 1; t += 0.02) pts.push([x + w * t, y + (Math.random() - 0.5) * j]);
+  for (let t = 0; t <= 1; t += 0.02) pts.push([x + w + (Math.random() - 0.5) * j, y + h * t]);
+  for (let t = 1; t >= 0; t -= 0.02) pts.push([x + w * t, y + h + (Math.random() - 0.5) * j]);
+  for (let t = 1; t >= 0; t -= 0.02) pts.push([x + (Math.random() - 0.5) * j, y + h * t]);
+  pts.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.closePath();
+}
+
+const IDEAS = [
+{ key: 'cabinet', title: '奇珍柜 · 档案标本抽屉', tag: '复古 · 博物馆',
+  text: '把这次参观里遇到的动物当作"标本"，钉进一个老式博物馆的木抽屉格子里：每格一只，带针、投影、打字机标签（编号、中文名、出自哪幅画哪一年）。你的动物放在正中间那格，标签写"参观者"。',
+  how: '为什么好：它直接回应"Animals in the Archive / 档案馆里的动物"这个标题，像一份可以下载的收藏档案。',
+  async draw(g, W, H, I) {
+    paper(g, W, H, '#3a2416', 10);
+    const cols = 4, rows = 3, pad = 26, cw = (W - pad * 2) / cols, ch = (H - pad * 2) / rows;
+    const ids = pick(CUT, cols * rows);
+    ids.forEach((id, k) => {
+      const cx = pad + (k % cols) * cw, cy = pad + Math.floor(k / cols) * ch;
+      g.fillStyle = '#e9dfc8'; g.fillRect(cx + 8, cy + 8, cw - 16, ch - 16);
+      g.strokeStyle = '#1f130b'; g.lineWidth = 6; g.strokeRect(cx + 5, cy + 5, cw - 10, ch - 10);
+      g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(cx + 8, cy + 8, cw - 16, 8);
+      const im = I[id], [w, h] = fit(im, cw - 46, ch - 70), x = cx + (cw - w) / 2, y = cy + 20 + (ch - 70 - h) / 2;
+      g.save(); g.shadowColor = 'rgba(30,20,10,.45)'; g.shadowBlur = 10; g.shadowOffsetX = 5; g.shadowOffsetY = 6; g.drawImage(im, x, y, w, h); g.restore();
+      g.fillStyle = '#9a9a9a'; g.beginPath(); g.arc(x + w / 2, y + h * 0.35, 2.6, 0, 7); g.fill();
+      g.fillStyle = '#f6efdc'; g.fillRect(cx + 18, cy + ch - 46, cw - 36, 26); g.strokeStyle = '#6b5a44'; g.lineWidth = 1; g.strokeRect(cx + 18, cy + ch - 46, cw - 36, 26);
+      g.fillStyle = '#2b2118'; g.font = '11px "Courier New", monospace';
+      g.fillText(`No.${String(101 + k).padStart(4, '0')}  ${nameOf(id)}`, cx + 24, cy + ch - 34); g.font = '9px "Courier New", monospace'; g.fillText(srcOf(id), cx + 24, cy + ch - 24);
+    });
+  } },
+{ key: 'corpse', title: '精致的尸体 · 三折拼合怪兽', tag: '超现实主义 · 游戏',
+  text: '借用超现实主义者的"精致的尸体"游戏：纸折成三段，头来自一幅画的动物，身体来自另一幅，腿来自第三幅（比如伊甸园的狮头 + 和平王国的牛身 + 马尔克的蓝鹿腿）。折痕和纸边保留，再盖一个"由参观者与三位画家共同完成"的印章。',
+  how: '为什么好：三幅画、五个世纪的画法被硬拼进同一只动物，矛盾本身就是看点；每次点都出一只新怪兽，很适合分享。',
+  async draw(g, W, H, I) {
+    paper(g, W, H, '#efe6d2', 16);
+    const big = pick(CUT.filter(c => /lion|ox|horse|deer|tiger|leopard|boar|calf|goat|wolf|cub|dog$/.test(c)), 3);
+    const band = H / 3;
+    for (let k = 0; k < 3; k++) {
+      // every animal at the same size over the whole sheet; each fold shows only its own third
+      const im = I[big[k]], s = Math.min((W * 0.8) / im.width, (H * 0.92) / im.height), w = im.width * s, h = im.height * s;
+      g.save(); g.beginPath(); g.rect(0, k * band, W, band); g.clip();
+      g.translate(W / 2 + (rnd() - 0.5) * 24, H / 2); g.drawImage(im, -w / 2, -h / 2, w, h); g.restore();
+    }
+    for (let k = 1; k < 3; k++) { g.fillStyle = 'rgba(90,70,40,.25)'; g.fillRect(0, k * band - 1, W, 3); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(0, k * band + 2, W, 1); }
+    g.fillStyle = '#3a2c1c'; g.font = 'italic 14px Georgia, serif';
+    ['头 · ', '身 · ', '腿 · '].forEach((t, k) => g.fillText(t + nameOf(big[k]) + '（' + srcOf(big[k]) + '）', 18, k * band + 26));
+    g.save(); g.translate(W - 120, H - 70); g.rotate(-0.18); g.strokeStyle = 'rgba(170,30,30,.8)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 46, 0, 7); g.stroke();
+    g.fillStyle = 'rgba(170,30,30,.85)'; g.font = 'bold 12px "PingFang SC", sans-serif'; g.textAlign = 'center'; g.fillText('参观者 ×', 0, -6); g.fillText('三位画家', 0, 12); g.restore();
+  } },
+{ key: 'hoch', title: '撕纸蒙太奇 · 汉娜·霍赫式', tag: '达达 · 先锋',
+  text: '向达达艺术家汉娜·霍赫致敬：把画撕成碎片，动物歪斜地贴在上面，配上红黑色块、网点和你和动物们聊天里的原话（像报纸标题一样剪下来）。粗暴、有态度、很"艺术学院"。',
+  how: '为什么好：能把"和画里动物对话"这个环节的文字直接变成作品的一部分，别的方向都做不到。',
+  async draw(g, W, H, I, P) {
+    paper(g, W, H, '#e8e0cf', 10);
+    const ps = Object.values(P);
+    for (let k = 0; k < 6; k++) {
+      const p = ps[k % 3], w = W * (0.25 + rnd() * 0.3), h = H * (0.25 + rnd() * 0.3), x = rnd() * (W - w), y = rnd() * (H - h);
+      g.save(); g.translate(x + w / 2, y + h / 2); g.rotate((rnd() - 0.5) * 0.3); tornRect(g, -w / 2, -h / 2, w, h, 8); g.clip();
+      g.drawImage(p, rnd() * p.width * 0.5, rnd() * p.height * 0.5, p.width * 0.45, p.height * 0.45, -w / 2, -h / 2, w, h); g.restore();
+    }
+    g.fillStyle = '#b3241d'; g.save(); g.translate(W * 0.18, H * 0.2); g.rotate(-0.2); g.fillRect(0, 0, W * 0.5, 34); g.restore();
+    g.fillStyle = '#111'; g.save(); g.translate(W * 0.55, H * 0.68); g.rotate(0.12); g.fillRect(0, 0, W * 0.38, 26); g.restore();
+    for (let y = 0; y < 110; y += 7) for (let x = 0; x < 110; x += 7) { g.fillStyle = '#111'; g.beginPath(); g.arc(W * 0.72 + x, H * 0.08 + y, 1.2 + (x + y) / 110 * 1.6, 0, 7); g.fill(); }
+    pick(CUT, 4).forEach((id, k) => { const im = I[id], [w, h] = fit(im, W * 0.3, H * 0.4);
+      g.save(); g.translate(W * (0.15 + k * 0.23), H * (0.45 + (k % 2) * 0.22)); g.rotate((rnd() - 0.5) * 0.6);
+      g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 6; g.shadowOffsetX = 3; g.shadowOffsetY = 3; g.drawImage(im, -w / 2, -h / 2, w, h); g.restore(); });
+    const words = ['“你来晚了一百年”', '我一直在等你', '“这片草地是我的”', '跟我来'];
+    words.forEach((t, k) => { g.save(); g.translate(30 + k * W * 0.22, H * (0.88 - (k % 2) * 0.62)); g.rotate((rnd() - 0.5) * 0.25);
+      g.font = (k % 2 ? 'bold 20px' : '900 26px') + ' "PingFang SC", sans-serif'; const tw = g.measureText(t).width;
+      g.fillStyle = k % 2 ? '#111' : '#f4efe2'; g.fillRect(-6, -24, tw + 12, 32); g.fillStyle = k % 2 ? '#f4efe2' : '#111'; g.fillText(t, 0, 0); g.restore(); });
+  } },
+{ key: 'stars', title: '星座图 · 动物变成星座', tag: '抽象 · 和点云呼应',
+  text: '夜空深蓝底，画作只留下极淡的影子当"星云"；每只动物的轮廓被采样成一颗颗星点，用细线连成星座，旁边配一个虚构的星座名（"伊甸园之狮座"）。和"高斯点云雕塑"是同一种"点"的语言，整个"做点什么"部分会很统一。',
+  how: '为什么好：最安静、最美，也最像一件真正的数字艺术作品；可以做成会慢慢闪烁的动态图。',
+  async draw(g, W, H, I, P) {
+    const gr = g.createRadialGradient(W * 0.5, H * 0.45, 20, W * 0.5, H * 0.5, W * 0.75); gr.addColorStop(0, '#16224a'); gr.addColorStop(1, '#03050f');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.globalAlpha = 0.1; g.globalCompositeOperation = 'screen'; g.drawImage(P.eden, 0, 0, W, H); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    for (let k = 0; k < 500; k++) { g.fillStyle = `rgba(255,255,255,${rnd() * 0.7})`; g.fillRect(rnd() * W, rnd() * H, 1.2, 1.2); }
+    pick(CUT.filter(c => !/fish|dogs|macaws/.test(c)), 3).forEach((id, k) => {
+      const im = I[id], [w, h] = fit(im, W * 0.34, H * 0.5), ox = W * (0.06 + k * 0.32), oy = H * (0.22 + (k % 2) * 0.18);
+      const c = document.createElement('canvas'); c.width = 120; c.height = Math.round(120 * im.height / im.width); const cg = c.getContext('2d'); cg.drawImage(im, 0, 0, c.width, c.height);
+      const d = cg.getImageData(0, 0, c.width, c.height).data, pts = [];
+      for (let y = 1; y < c.height - 1; y += 3) for (let x = 1; x < c.width - 1; x += 3) {
+        const a = d[(y * c.width + x) * 4 + 3]; if (a < 100) continue;
+        const edge = d[(y * c.width + x + 2) * 4 + 3] < 100 || d[(y * c.width + x - 2) * 4 + 3] < 100 || d[((y + 2) * c.width + x) * 4 + 3] < 100 || d[((y - 2) * c.width + x) * 4 + 3] < 100;
+        if (edge && rnd() < 0.5) pts.push([ox + x / c.width * w, oy + y / c.height * h]);
+      }
+      const star = pts.filter(() => rnd() < 0.22);
+      g.strokeStyle = 'rgba(160,190,255,.35)'; g.lineWidth = 0.8; g.beginPath();
+      star.slice().sort((a, b) => Math.atan2(a[1] - oy - h / 2, a[0] - ox - w / 2) - Math.atan2(b[1] - oy - h / 2, b[0] - ox - w / 2)).forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.closePath(); g.stroke();
+      pts.forEach(p => { g.fillStyle = 'rgba(200,215,255,.35)'; g.fillRect(p[0], p[1], 1, 1); });
+      star.forEach(p => { const r = 1 + rnd() * 2.2, s = g.createRadialGradient(p[0], p[1], 0, p[0], p[1], r * 4); s.addColorStop(0, 'rgba(255,248,225,1)'); s.addColorStop(1, 'rgba(255,248,225,0)'); g.fillStyle = s; g.fillRect(p[0] - r * 4, p[1] - r * 4, r * 8, r * 8); });
+      g.fillStyle = 'rgba(220,230,255,.8)'; g.font = 'italic 13px Georgia, "Songti SC", serif'; g.fillText(srcOf(id).split(' ')[0] + '之' + nameOf(id) + '座', ox, oy + h + 22);
+    });
+  } },
+{ key: 'matisse', title: '剪纸 · 马蒂斯晚年式', tag: '抽象 · 明快',
+  text: '把所有动物剪成纯色纸片，不要细节，只要轮廓，用三幅画里最响亮的几个颜色（伊甸园的金、和平王国的赭、马尔克的蓝和红），大块叠放，旁边撒几片海藻一样的叶子形状。像马蒂斯《爵士》那样轻快。',
+  how: '为什么好：画风差异最大的三幅画在"剪影"里被统一了，画面一定好看，也最容易做成海报。',
+  async draw(g, W, H, I) {
+    paper(g, W, H, '#f3ecdc', 8);
+    const cols = ['#1f3f9a', '#c7361f', '#e2a92b', '#1d6b47', '#141414', '#d96f9d'];
+    // two big quiet fields of colour behind
+    g.fillStyle = '#1f3f9a'; g.fillRect(W * 0.04, H * 0.06, W * 0.42, H * 0.5);
+    g.fillStyle = '#e2a92b'; g.fillRect(W * 0.54, H * 0.44, W * 0.42, H * 0.5);
+    // seaweed leaves, as Matisse cut them: a stem with lobes either side
+    const leaf = (x, y, s, a, col) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = col; g.beginPath(); g.moveTo(0, 0);
+      for (let t = 0; t <= 1; t += 0.05) g.lineTo(Math.sin(t * 6.3 * 3) * s * 0.22 * (1 - t) + s * 0.04, -t * s);
+      for (let t = 1; t >= 0; t -= 0.05) g.lineTo(-Math.sin(t * 6.3 * 3 + 1.3) * s * 0.22 * (1 - t) - s * 0.04, -t * s);
+      g.fill(); g.restore(); };
+    for (let k = 0; k < 7; k++) leaf(rnd() * W, H * (0.3 + rnd() * 0.7), 70 + rnd() * 70, (rnd() - 0.5) * 1.2, cols[(k + 3) % cols.length]);
+    // the animals, side on, each one paper colour, spaced like a frieze
+    const side = pick(SHAPE, 4);
+    const slots = [[0.24, 0.3], [0.74, 0.24], [0.27, 0.76], [0.75, 0.7]], paperCol = ['#f3ecdc', '#c7361f', '#141414', '#1f3f9a'];
+    side.forEach((id, k) => { const im = tint(I[id], paperCol[k]), [w, h] = fit(im, W * 0.3, H * 0.34);
+      g.save(); g.translate(W * slots[k][0], H * slots[k][1]); g.rotate((rnd() - 0.5) * 0.18); g.drawImage(im, -w / 2, -h / 2, w, h); g.restore(); });
+  } },
+{ key: 'pop', title: '波普丝网 · 九宫格', tag: '波普 · 安迪·沃霍尔式',
+  text: '只挑一只动物，像沃霍尔印玛丽莲那样丝网印九遍：每格换一组撞色，动物被压成三个色阶，再盖一层印刷网点，偶尔套印错位一点。古典油画里的动物一下子变成了明星。',
+  how: '为什么好：最"出片"的一种，颜色冲击力强，第一眼就能看懂，适合做社交媒体分享图或周边。',
+  async draw(g, W, H, I) {
+    const id = pick(CUT.filter(c => /lion|horse2|deer|ox|goat|wolf|peacock|heron|ostrich|cat|rabbit|calf|boar|leopard/.test(c)), 1)[0], im = I[id];
+    const sets = [['#ff3fa4','#ffe14a','#1b1b1b'],['#16b5c9','#ff6a2b','#1b1b1b'],['#ffd23f','#3b52d9','#1b1b1b'],['#7ad35c','#e8327c','#1b1b1b'],['#ff8a1f','#5ed1ff','#24105e'],['#c24bff','#f5f05a','#1b1b1b'],['#ff4b3e','#9fe7ff','#0e2b5c'],['#1f2bd1','#ff9ad5','#111'],['#f1e9d2','#e23b2e','#111']];
+    // the animal reduced to 3 tones once (luminance bands)
+    const sm = document.createElement('canvas'), [sw, sh] = fit(im, 200, 140); sm.width = Math.round(sw); sm.height = Math.round(sh);
+    const sg = sm.getContext('2d'); sg.filter = 'blur(1.6px)'; sg.drawImage(im, 0, 0, sm.width, sm.height); sg.filter = 'none'; const src = sg.getImageData(0, 0, sm.width, sm.height);
+    const lum = []; for (let i = 0; i < src.data.length; i += 4) if (src.data[i + 3] > 140) lum.push(src.data[i] * .3 + src.data[i + 1] * .59 + src.data[i + 2] * .11);
+    lum.sort((a, b) => a - b); const t1 = lum[Math.floor(lum.length * .33)], t2 = lum[Math.floor(lum.length * .7)];
+    const cw = W / 3, ch = H / 3; g.fillStyle = '#111'; g.fillRect(0, 0, W, H);
+    sets.sort(() => rnd() - .5).forEach((cs, k) => {
+      const cx = (k % 3) * cw, cy = Math.floor(k / 3) * ch;
+      g.fillStyle = cs[0]; g.fillRect(cx + 3, cy + 3, cw - 6, ch - 6);
+      const out = sg.createImageData(sm.width, sm.height), hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+      const body = hex(cs[1]), dark = hex(cs[2]), lite = hex(cs[0]).map(v => Math.min(255, v + 70));
+      for (let i = 0; i < src.data.length; i += 4) { if (src.data[i + 3] <= 140) continue;
+        const L = src.data[i] * .3 + src.data[i + 1] * .59 + src.data[i + 2] * .11, c = L < t1 ? dark : L < t2 ? body : lite;
+        out.data[i] = c[0]; out.data[i + 1] = c[1]; out.data[i + 2] = c[2]; out.data[i + 3] = 255; }
+      const oc = document.createElement('canvas'); oc.width = sm.width; oc.height = sm.height; oc.getContext('2d').putImageData(out, 0, 0);
+      const [w, h] = fit(oc, cw - 30, ch - 24), x = cx + (cw - w) / 2, y = cy + (ch - h) / 2, off = (rnd() - .5) * 8;
+      g.save(); g.globalAlpha = .55; g.drawImage(tint(oc, cs[2]), x + off, y - off * .6, w, h); g.restore();   // mis-registered black plate
+      g.drawImage(oc, x, y, w, h);
+      g.save(); g.beginPath(); g.rect(cx + 3, cy + 3, cw - 6, ch - 6); g.clip(); g.fillStyle = 'rgba(0,0,0,.13)';
+      for (let yy = cy; yy < cy + ch; yy += 6) for (let xx = cx + ((yy / 6) % 2) * 3; xx < cx + cw; xx += 6) { g.beginPath(); g.arc(xx, yy, 1.1 + (yy - cy) / ch * 1.3, 0, 7); g.fill(); }
+      g.restore();
+    });
+    g.font = '900 15px "PingFang SC", sans-serif'; const lab = nameOf(id) + ' × 9'; g.fillStyle = '#111'; g.fillRect(W - g.measureText(lab).width - 24, H - 30, g.measureText(lab).width + 24, 30); g.fillStyle = '#fff'; g.fillText(lab, W - g.measureText(lab).width - 12, H - 10);
+  } },
+{ key: 'stamps', title: '集邮册 · 档案邮政', tag: '复古 · 收藏',
+  text: '每只动物印成一枚邮票：齿孔边、细框、面值、一个虚构的"档案邮政"国名，背景是它所在那幅画的局部。邮票插在黑色集邮册的透明条里，有几枚被盖上了波浪邮戳，戳上是你参观的日期。',
+  how: '为什么好：和"奇珍柜"一样是"收藏"的语言，但更小巧、更可爱；每次参观就像收到一套纪念邮票。',
+  async draw(g, W, H, I, P) {
+    paper(g, W, H, '#1a1d1b', 8);
+    for (let r = 0; r < 3; r++) { g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(20, 40 + r * 240, W - 40, 200); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(20, 40 + r * 240, W - 40, 2); }
+    const ids = pick(CUT, 15), vals = ['8分', '20分', '1元', '50分', '2元', '4分'], frames = ['#c63a2a', '#2b5aa8', '#2c7a4b', '#d79a24', '#6d3b8c', '#1b1b1b'];
+    const day = new Date(), stamp = `${day.getFullYear()}.${day.getMonth() + 1}.${day.getDate()}`;
+    ids.forEach((id, k) => {
+      const sw = 190, sh = 176, x = 44 + (k % 5) * 206 + (Math.floor(k / 5) % 2) * 18, y = 52 + Math.floor(k / 5) * 240;
+      g.save(); g.translate(x + sw / 2, y + sh / 2); g.rotate((rnd() - .5) * .05); g.translate(-sw / 2, -sh / 2);
+      g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 8; g.shadowOffsetY = 3;
+      g.fillStyle = '#f6f0e1'; g.fillRect(0, 0, sw, sh); g.shadowColor = 'transparent';
+      g.fillStyle = '#1a1d1b'; for (let t = 6; t < sw; t += 12) { g.beginPath(); g.arc(t, 0, 4, 0, 7); g.arc(t, sh, 4, 0, 7); g.fill(); }  // perforations
+      for (let t = 6; t < sh; t += 12) { g.beginPath(); g.arc(0, t, 4, 0, 7); g.arc(sw, t, 4, 0, 7); g.fill(); }
+      const fc = frames[k % frames.length]; g.fillStyle = fc; g.fillRect(12, 12, sw - 24, sh - 24);
+      const p = P[id.split('-')[0]], ix = 18, iy = 18, iw = sw - 36, ih = sh - 58;
+      g.save(); g.beginPath(); g.rect(ix, iy, iw, ih); g.clip();
+      g.drawImage(p, rnd() * p.width * .6, rnd() * p.height * .6, p.width * .3, p.width * .3 * ih / iw, ix, iy, iw, ih);
+      g.fillStyle = 'rgba(246,240,225,.42)'; g.fillRect(ix, iy, iw, ih);
+      const im = I[id], [w, h] = fit(im, iw - 10, ih - 8); g.drawImage(im, ix + (iw - w) / 2, iy + ih - h - 2, w, h); g.restore();
+      g.fillStyle = '#f6f0e1'; g.font = 'bold 15px "PingFang SC", sans-serif'; g.fillText(vals[k % vals.length], 20, sh - 22);
+      g.font = '10px "PingFang SC", sans-serif'; g.textAlign = 'right'; g.fillText('档案邮政 · ' + nameOf(id), sw - 20, sh - 30); g.fillText(srcOf(id), sw - 20, sh - 18); g.textAlign = 'left';
+      if (k % 3 === 1) {  // a wavy postmark
+        g.strokeStyle = 'rgba(25,25,35,.62)'; g.lineWidth = 2; g.beginPath(); g.arc(sw - 34, 40, 30, 0, 7); g.stroke();
+        g.font = 'bold 9px "Courier New", monospace'; g.fillStyle = 'rgba(25,25,35,.7)'; g.textAlign = 'center'; g.fillText('ARCHIVE', sw - 34, 37); g.fillText(stamp, sw - 34, 49); g.textAlign = 'left';
+        for (let l = 0; l < 4; l++) { g.beginPath(); for (let t = 0; t < 110; t += 3) g.lineTo(sw - 64 - t, 26 + l * 9 + Math.sin(t / 8) * 3); g.stroke(); }
+      }
+      g.restore();
+    });
+  } },
+{ key: 'cyan', title: '蓝晒 · 动物的影子', tag: '复古 · 十九世纪摄影',
+  text: '十九世纪的蓝晒法（安娜·阿特金斯用它做植物图谱）：画里的动物被印成蓝白两色的老照片，亮处发白、暗处留蓝；旁边再放一只鸟的剪影直接压在感光纸上晒出白影，夹着几片草叶。下面用铅笔写拉丁式学名和画的年份。',
+  how: '为什么好：安静、高级，像一页真正的科学档案；把彩色的画全部"洗"成一种蓝，反而让动物的形状本身被看见。',
+  async draw(g, W, H, I) {
+    paper(g, W, H, '#123a73', 26);
+    const vg = g.createRadialGradient(W / 2, H / 2, W * .2, W / 2, H / 2, W * .75); vg.addColorStop(0, 'rgba(40,90,170,.25)'); vg.addColorStop(1, 'rgba(0,10,40,.55)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(${rnd() < .5 ? '200,225,255' : '5,20,60'},${rnd() * .12})`; g.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 3, 1 + rnd() * 3); }
+    const grass = (x, y, s, a) => { g.save(); g.translate(x, y); g.rotate(a); g.strokeStyle = 'rgba(225,238,255,.55)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(s * .2, -s * .5, s * .05, -s); g.stroke();
+      for (let t = .2; t < .95; t += .12) { g.fillStyle = 'rgba(225,238,255,.45)'; g.beginPath(); g.ellipse(s * .1 * t + (t * 10 % 2 ? 8 : -8), -s * t, 10, 3, t * 10 % 2 ? .6 : -.6, 0, 7); g.fill(); } g.restore(); };
+    for (let k = 0; k < 6; k++) grass(rnd() * W, H * (.75 + rnd() * .3), 120 + rnd() * 120, (rnd() - .5) * .8);
+    const latin = { lion: 'Panthera leo', deer: 'Cervus', ox: 'Bos taurus', horse2: 'Equus', wolf: 'Canis lupus', heron: 'Ardea', leopard: 'Panthera pardus', ostrich: 'Struthio', parrot: 'Psittacus', macaws: 'Ara', peacock: 'Pavo cristatus', rabbit: 'Lepus', dogs: 'Canis familiaris', boar: 'Sus scrofa' };
+    // a cyanotype of a photograph: light parts print white, dark parts stay Prussian blue
+    const duo = img => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const cg = c.getContext('2d'); cg.drawImage(img, 0, 0);
+      const d = cg.getImageData(0, 0, c.width, c.height), a = d.data;
+      for (let i = 0; i < a.length; i += 4) { const L = Math.pow((a[i] * .3 + a[i + 1] * .59 + a[i + 2] * .11) / 255, .75), m = Math.min(1, L * 1.25);
+        a[i] = 18 + m * 220; a[i + 1] = 55 + m * 190; a[i + 2] = 118 + m * 137; }
+      cg.putImageData(d, 0, 0); return c; };
+    const ids = pick(['eden-lion', 'hicks-ox', 'eden-leopard', 'eden-horse2', 'eden-deer', 'marc-deer', 'hicks-wolf', 'eden-rabbit', 'eden-peacock'], 2).concat(pick(['eden-heron', 'eden-ostrich', 'eden-parrot', 'eden-macaws'], 1));
+    ids.forEach((id, k) => {
+      const photo = k < 2, im = photo ? duo(I[id]) : tint(I[id], '#eef6ff'), [w, h] = fit(im, W * (photo ? .36 : .15), H * .62);
+      const x = [W * .04, W * .42, W * .81][k] + ([W * .36, W * .36, W * .15][k] - w) / 2, y = H * .1 + (H * .62 - h) / 2;
+      g.save(); g.filter = 'blur(6px)'; g.globalAlpha = .35; g.drawImage(tint(I[id], '#cfe2ff'), x, y, w, h); g.filter = 'blur(.8px)'; g.globalAlpha = .95; g.drawImage(im, x, y, w, h); g.restore();
+      g.fillStyle = 'rgba(225,238,255,.85)'; g.font = 'italic 16px Georgia, serif'; g.fillText(latin[id.split('-')[1]] || nameOf(id), x, H * .82);
+      g.font = '12px "PingFang SC", sans-serif'; g.fillText(nameOf(id) + ' · ' + srcOf(id), x, H * .82 + 20);
+    });
+    g.strokeStyle = 'rgba(225,238,255,.5)'; g.lineWidth = 1; g.strokeRect(22, 22, W - 44, H - 44);
+  } },
+{ key: 'glass', title: '彩色玻璃窗 · 光透过画', tag: '中世纪 · 发光',
+  text: '把整幅画碎成教堂彩窗：每一小块玻璃取画里那一处的颜色，提亮、加饱和，用黑色铅条分开；动物所在的地方玻璃切得更碎更细，像窗上的主角。网页里可以做成光从背后透过来、慢慢移动的效果。',
+  how: '为什么好：画还在，但完全换了一种材料；动物从一幅油画变成一扇会发光的窗，和"进入画里"的魔法感最接近。',
+  async draw(g, W, H, I, P) {
+    const id = pick(['eden-deer', 'eden-heron', 'eden-ostrich', 'eden-peacock', 'eden-parrot', 'hicks-ox', 'marc-deer', 'eden-rabbit'], 1)[0], key = id.split('-')[0], p = P[key];   // outlines that read on their own
+    // the picture to be glazed: the painting with one animal brought large to the front
+    const src = document.createElement('canvas'); src.width = W; src.height = H; const sg = src.getContext('2d');
+    const k0 = Math.max(W / p.width, H / p.height); sg.drawImage(p, (W - p.width * k0) / 2, (H - p.height * k0) / 2, p.width * k0, p.height * k0);
+    const im = I[id], [aw, ah] = fit(im, W * .55, H * .72), ax = (W - aw) / 2, ay = H - ah - 30; sg.drawImage(im, ax, ay, aw, ah);
+    const mask = document.createElement('canvas'); mask.width = W; mask.height = H; const mg = mask.getContext('2d'); mg.drawImage(im, ax, ay, aw, ah);
+    const md = mg.getImageData(0, 0, W, H).data, sd = sg.getImageData(0, 0, W, H).data;
+    const seeds = []; while (seeds.length < 2400) { const x = rnd() * W, y = rnd() * H, inA = md[((y | 0) * W + (x | 0)) * 4 + 3] > 60;
+      if (inA || rnd() < .28) seeds.push([x, y]); }
+    const B = 28, bins = new Map(); seeds.forEach((s, i) => { const kk = ((s[0] / B) | 0) + ',' + ((s[1] / B) | 0); (bins.get(kk) || bins.set(kk, []).get(kk)).push(i); });
+    const idx = new Int32Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let best = -1, bd = 1e9; const bx = (x / B) | 0, by = (y / B) | 0;
+      for (let r = 1; best < 0 || r <= 2; r++) { for (let j = by - r; j <= by + r; j++) for (let i = bx - r; i <= bx + r; i++) { const L = bins.get(i + ',' + j); if (!L) continue;
+          for (const q of L) { const dx = seeds[q][0] - x, dy = seeds[q][1] - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = q; } } } if (r > 6) break; }
+      idx[y * W + x] = best; }
+    const sum = new Float32Array(seeds.length * 4); for (let i = 0; i < W * H; i++) { const q = idx[i] * 4; sum[q] += sd[i * 4]; sum[q + 1] += sd[i * 4 + 1]; sum[q + 2] += sd[i * 4 + 2]; sum[q + 3]++; }
+    const col = seeds.map((_, q) => { let r = sum[q * 4] / sum[q * 4 + 3], gg = sum[q * 4 + 1] / sum[q * 4 + 3], b = sum[q * 4 + 2] / sum[q * 4 + 3];
+      const inA = md[((seeds[q][1] | 0) * W + (seeds[q][0] | 0)) * 4 + 3] > 60, sat = inA ? 1.7 : 2.1;
+      const m = (r + gg + b) / 3; r = m + (r - m) * sat; gg = m + (gg - m) * sat; b = m + (b - m) * sat; const lift = inA ? .95 + rnd() * .2 : 1.3 + rnd() * .3, cap = v => Math.max(0, Math.min(242, v * lift + (inA ? 0 : 14)));
+      return [cap(r), cap(gg), cap(b)]; });
+    const out = g.createImageData(W, H), od = out.data;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, q = idx[i];
+      const edge = x > 1 && y > 1 && x < W - 2 && y < H - 2 && (idx[i - 1] !== q || idx[i + 1] !== q || idx[i - W] !== q || idx[i + W] !== q || idx[i - 2] !== q || idx[i - 2 * W] !== q);
+      const ma = md[i * 4 + 3] > 60, rim = x > 2 && y > 2 && x < W - 3 && y < H - 3 && ((md[(i - 3) * 4 + 3] > 60) !== ma || (md[(i + 3) * 4 + 3] > 60) !== ma || (md[(i - 3 * W) * 4 + 3] > 60) !== ma || (md[(i + 3 * W) * 4 + 3] > 60) !== ma);
+      if (edge || rim) { od[i * 4] = od[i * 4 + 1] = od[i * 4 + 2] = 18; }
+      else { const c = col[q], dx = x - seeds[q][0], dy = y - seeds[q][1], sh = 1 - Math.min(.35, Math.sqrt(dx * dx + dy * dy) / 90) + (rnd() - .5) * .06;
+        od[i * 4] = c[0] * sh; od[i * 4 + 1] = c[1] * sh; od[i * 4 + 2] = c[2] * sh; }
+      od[i * 4 + 3] = 255; }
+    g.putImageData(out, 0, 0);
+    g.strokeStyle = '#121212'; g.lineWidth = 16; g.strokeRect(8, 8, W - 16, H - 16);
+    const lg = g.createLinearGradient(0, 0, W, H); lg.addColorStop(0, 'rgba(255,250,220,.22)'); lg.addColorStop(.5, 'rgba(255,250,220,0)'); g.fillStyle = lg; g.fillRect(0, 0, W, H);
+  } },
+{ key: 'map', title: '动物寓言地图 · 此处有狮', tag: '古地图 · 中世纪',
+  text: '一张羊皮纸上的古代航海图：几座想象中的岛屿，每座岛上住着一只从画里出来的动物，旁边用花体字写"HIC SUNT LEONES（此处有狮）"之类的拉丁文；海里有排线、罗盘玫瑰和一条虚线，是你这次参观走过的路线。',
+  how: '为什么好：把"参观"变成"航海探险"，路线可以真的按你看画的顺序画出来，故事性最强。',
+  async draw(g, W, H, I) {
+    paper(g, W, H, '#dcc79a', 18);
+    const vg = g.createRadialGradient(W / 2, H / 2, W * .25, W / 2, H / 2, W * .72); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(90,55,20,.45)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    g.strokeStyle = 'rgba(110,80,40,.18)'; g.lineWidth = 1; for (let y = 6; y < H; y += 9) { g.beginPath(); for (let x = 0; x < W; x += 12) g.lineTo(x, y + Math.sin(x / 40 + y) * 1.5); g.stroke(); }
+    const ids = pick(CUT.filter(c => !/dogs|macaws|fish/.test(c)), 4), spots = [[.2, .32], [.62, .24], [.38, .74], [.82, .66]].sort(() => rnd() - .5), route = [];
+    const LAT = { lion: 'LEONES', tiger: 'TIGRES', leopard: 'PARDI', wolf: 'LUPI', deer: 'CERVI', ox: 'BOVES', horse: 'EQUI', horse2: 'EQUI', cat: 'FELES', dog: 'CANES', heron: 'ARDEAE', ostrich: 'STRUTHIONES', parrot: 'PSITTACI', peacock: 'PAVONES', rabbit: 'LEPORES', turkey: 'GALLI', calf: 'VITULI', cub: 'URSI', goat: 'CAPRAE', boar: 'APRI', fish: 'PISCES' };
+    ids.forEach((id, k) => {
+      const [fx, fy] = spots[k], cx = W * fx, cy = H * fy, R = 95 + rnd() * 30, pts = [];
+      for (let a = 0; a < 6.28; a += .12) { const r = R * (1 + .22 * Math.sin(a * 3 + k) + .12 * Math.sin(a * 7 + k * 2) + (rnd() - .5) * .08); pts.push([cx + Math.cos(a) * r * 1.35, cy + Math.sin(a) * r * .8]); }
+      for (let ring = 4; ring >= 1; ring--) { g.strokeStyle = `rgba(90,60,25,${.08 * (5 - ring)})`; g.lineWidth = 1; g.beginPath();
+        pts.forEach(([x, y], i) => { const X = cx + (x - cx) * (1 + ring * .07), Y = cy + (y - cy) * (1 + ring * .1); i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.closePath(); g.stroke(); }
+      g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.closePath(); g.fillStyle = '#e9d8ad'; g.fill(); g.strokeStyle = '#5a3a18'; g.lineWidth = 2; g.stroke();
+      const im = I[id], [w, h] = fit(im, R * 2, R * 1.25); g.save(); g.filter = 'sepia(.85) contrast(1.15) saturate(1.2)'; g.drawImage(im, cx - w / 2, cy - h * .62, w, h); g.restore();
+      g.fillStyle = '#4a2c10'; g.font = 'italic 17px Georgia, serif'; g.textAlign = 'center'; g.fillText('HIC SUNT ' + (LAT[id.split('-')[1]] || 'BESTIAE'), cx, cy + R * .8 + 26);
+      g.font = '11px "Songti SC", serif'; g.fillText('此处有' + nameOf(id) + ' · 见于' + srcOf(id), cx, cy + R * .8 + 42); g.textAlign = 'left';
+      route.push([cx, cy + R * .5]);
+    });
+    g.strokeStyle = 'rgba(150,30,25,.75)'; g.lineWidth = 2.2; g.setLineDash([8, 7]); g.beginPath();
+    route.forEach(([x, y], i) => { if (!i) return g.moveTo(x, y); const [px, py] = route[i - 1]; g.quadraticCurveTo((px + x) / 2 + (rnd() - .5) * 120, (py + y) / 2 + 90, x, y); }); g.stroke(); g.setLineDash([]);
+    const rx = W - 90, ry = 120; g.save(); g.translate(rx, ry); g.strokeStyle = '#5a3a18'; g.lineWidth = 1.2; g.beginPath(); g.arc(0, 0, 52, 0, 7); g.stroke(); g.beginPath(); g.arc(0, 0, 44, 0, 7); g.stroke();
+    for (let k = 0; k < 8; k++) { const L = k % 2 ? 34 : 64; g.rotate(Math.PI / 4); g.beginPath(); g.moveTo(0, -L); g.lineTo(7, 0); g.lineTo(0, 0); g.closePath(); g.fillStyle = k % 2 ? '#8a6a3a' : '#5a3a18'; g.fill();
+      g.beginPath(); g.moveTo(0, -L); g.lineTo(-7, 0); g.lineTo(0, 0); g.closePath(); g.fillStyle = '#e9d8ad'; g.fill(); g.stroke(); }
+    g.restore(); g.fillStyle = '#5a3a18'; g.font = 'bold 16px Georgia, serif'; g.textAlign = 'center'; g.fillText('N', rx, ry - 70); g.textAlign = 'left';
+    g.font = 'italic 26px Georgia, serif'; g.fillText('Mappa Animalium', 34, 50); g.font = '13px "Songti SC", serif'; g.fillText('一次参观的航海图', 36, 72);
+  } },
+{ key: 'film', title: '胶片印样 · 灯箱上的底片', tag: '复古 · 摄影',
+  text: '像摄影师挑片那样：几条黑色胶片铺在灯箱上，每一格是你在画里"拍"到的一个瞬间（画的局部加一只动物），带齿孔和编号；你最喜欢的一格被红色油性笔圈出来，旁边打勾。',
+  how: '为什么好：把"走进三幅画"的过程变成一卷胶卷，有时间感、有选择的痕迹，很像艺术家的工作现场。',
+  async draw(g, W, H, I, P) {
+    const lb = g.createLinearGradient(0, 0, 0, H); lb.addColorStop(0, '#f7f6f1'); lb.addColorStop(1, '#e6e4dc'); g.fillStyle = lb; g.fillRect(0, 0, W, H);
+    const fw = 190, fh = 140, ids = pick(CUT, 15); let n = 0; const fav = Math.floor(rnd() * 12);
+    for (let s = 0; s < 3; s++) {
+      const y0 = 40 + s * 236, x0 = 24 + (s % 2) * 14; g.save(); g.translate(0, y0); g.rotate((rnd() - .5) * .018);
+      g.fillStyle = '#16120f'; g.fillRect(x0, 0, W - 48, fh + 56);
+      g.fillStyle = '#f2efe6'; for (let x = x0 + 10; x < x0 + W - 60; x += 22) { g.fillRect(x, 8, 12, 9); g.fillRect(x, fh + 39, 12, 9); }
+      g.fillStyle = '#e39b2e'; g.font = 'bold 10px "Courier New", monospace';
+      for (let f = 0; f < 5; f++) { const id = ids[n], fx = x0 + 14 + f * (fw + 12), p = P[id.split('-')[0]];
+        g.save(); g.beginPath(); g.rect(fx, 26, fw, fh); g.clip();
+        g.drawImage(p, rnd() * p.width * .55, rnd() * p.height * .55, p.width * .32, p.width * .32 * fh / fw, fx, 26, fw, fh);
+        const im = I[id], [w, h] = fit(im, fw * .8, fh * .85); g.drawImage(im, fx + (fw - w) / 2 + (rnd() - .5) * 30, 26 + fh - h, w, h);
+        g.fillStyle = 'rgba(255,240,210,.06)'; g.fillRect(fx, 26, fw, fh); g.restore();
+        g.fillStyle = '#e39b2e'; g.fillText(`${n + 1}  ▶ ${n + 1}A`, fx + 4, fh + 34); g.fillText('ARCHIVE 400', fx + fw - 78, fh + 34);
+        if (n === fav) { g.strokeStyle = 'rgba(210,25,25,.9)'; g.lineWidth = 4; g.beginPath(); g.ellipse(fx + fw / 2, 26 + fh / 2, fw * .6, fh * .62, -.05, 0, 6.6); g.stroke();
+          g.beginPath(); g.moveTo(fx + fw - 6, 14); g.lineTo(fx + fw + 6, 26); g.lineTo(fx + fw + 26, -6); g.stroke(); }
+        n++; }
+      g.restore();
+    }
+    g.fillStyle = '#c11'; g.font = 'italic 22px "Marker Felt", "Comic Sans MS", cursive'; g.fillText('就这张！', W - 170, H - 18);
+  } },
+];
+
+(async () => {
+  const I = {}; for (const id of CUT) { const im = await load(A + 'collage/' + id + '.webp'); if (im) I[id] = trim(im); }
+  const P = {}; for (const [k, u] of Object.entries(PAINT)) P[k] = await load(u);
+  const list = document.getElementById('list');
+  IDEAS.forEach((idea, n) => {
+    const s = document.createElement('section');
+    s.innerHTML = `<canvas width="1100" height="760"></canvas><div><div class="n">${String(n + 1).padStart(2, '0')} · ${idea.tag}</div><h2></h2><p class="t"></p><p class="how"></p><button>再来一张</button></div>`;
+    s.querySelector('h2').textContent = idea.title; s.querySelector('.t').textContent = idea.text; s.querySelector('.how').textContent = idea.how;
+    const cv = s.querySelector('canvas'), g = cv.getContext('2d');
+    const draw = () => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); idea.draw(g, cv.width, cv.height, I, P); };
+    s.querySelector('button').onclick = draw; list.appendChild(s); draw();
+  });
+})();
+</script>
+</body>
+</html>
