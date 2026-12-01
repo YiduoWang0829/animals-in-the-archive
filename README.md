@@ -8,6 +8,32 @@ in the picture, and it tells them how animals live out in the world. Everything 
 mention becomes the material of the finale: a collage or a monument made of this one
 conversation.
 
+## Start here
+
+| | |
+|---|---|
+| **Try the website** | https://yiduowang0829.github.io/animals-in-the-archive/ |
+| **Making process (Jupyter notebook)** | [notebook/animals-in-the-archive-process.ipynb](notebook/animals-in-the-archive-process.ipynb) · [web version](https://yiduowang0829.github.io/animals-in-the-archive/notebook/animals-in-the-archive-process.html) |
+| **Data (scraped images, texts, outputs)** | OneDrive folder, link in the portfolio PDF |
+
+**The scripts, in the order they were used**
+
+| Step | What it does | Script |
+|---|---|---|
+| 1. Scrape | Collects ~200 public-domain paintings with animals from three museum APIs (Art Institute of Chicago, The Met, Cleveland) | [tools/harvest_paintings.py](tools/harvest_paintings.py) |
+| 2. Animal photos | Searches CC0 animal photos on iNaturalist and Wikimedia Commons | [tools/search/inat_search.py](tools/search/inat_search.py), [tools/search/commons_search.py](tools/search/commons_search.py) |
+| 3. Analyse | Depth, palette, style and the animals found in each painting | [tools/v2_analyse.py](tools/v2_analyse.py), [tools/depth_maps.py](tools/depth_maps.py) |
+| 4. Cut out | Cuts the painted animals and the things in the scene out of each painting | [tools/segment_hosts.py](tools/segment_hosts.py), [prototype/scenecut.py](prototype/scenecut.py) |
+| 5. Into 3D | Rebuilds each painting as a 3D world you can walk into | [prototype/reconstruct.py](prototype/reconstruct.py) |
+| 6. Website | Gallery, camera and gestures, the conversation, entering the painting | [js/app.js](js/app.js), [js/v2/stage.js](js/v2/stage.js), [js/tracking.js](js/tracking.js) |
+| 7. Finale | Monument sculpture and star-sign collage | [js/v2/pointsculpture.js](js/v2/pointsculpture.js), [prototype/sculptcollage.js](prototype/sculptcollage.js) |
+
+**Folders:** `js/` and `css/` the website · `tools/` data scripts · `prototype/` 3D and finale experiments ·
+`notebook/` process notebook · `assets/` images and models used by the site · `blender/` model rendering ·
+`vendor/` third-party libraries · `dev/` test pages.
+
+## Technical notes
+
 Plain static site: HTML, CSS and ES-module JavaScript. No build step, no server code,
 no CDN. Every library and model is vendored in `vendor/`, and all paths are relative.
 
