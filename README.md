@@ -186,10 +186,21 @@ assets/animals/       photo originals/, rembg cutouts/, storybook/ illustrations
 blender/              render_thumb.py (studio thumbnails), make_relief.py, preview_render.py
 tools/                serve.py, cutout.py, storybook.py, depth_maps.py,
                       segment_hosts.py, segment_collage.py, photo_metadata.json
+tools/harvest_paintings.py   scrapes ~200 open-access paintings (AIC, The Met, Cleveland)
+tools/v2_analyse.py   per-painting analysis: depth, animals found, palette and style
+tools/search/         searches for CC0 animal photos (iNaturalist, Wikimedia Commons), contact sheets
+prototype/            painting → 3D world, scene cut-outs, monument sculpture and star collage
+notebook/             Jupyter notebook of the making process (runs against this repository)
 dev/                  development test pages (not linked from the site)
 vendor/               three 0.170.0, MediaPipe tasks-vision 0.10.14 + hand and face
                       models, TensorFlow.js 4.22.0, DoodleNet, fonts (OFL)
 ```
+
+## Data
+
+Everything scraped (painting images and metadata, animal photos, 3D models) and the generated
+outputs (depth maps, cut-outs, 3D worlds, Gaussian splats) are in a public OneDrive folder; the link
+is in the portfolio PDF. Large generated folders are kept out of git.
 
 ## Regenerate the assets
 
